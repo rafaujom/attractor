@@ -11,6 +11,7 @@ import RecencyChart          from './components/RecencyChart';
 import SequentialStreakChart from './components/SequentialStreakChart';
 import PairHeatmap           from './components/PairHeatmap';
 import SuggestedTicket       from './components/SuggestedTicket';
+import TicketMoneySummary    from './components/TicketMoneySummary';
 import ResultsTable          from './components/ResultsTable';
 
 export default function App() {
@@ -22,6 +23,7 @@ export default function App() {
   const [loading,    setLoading]    = useState(true);
   const [error,      setError]      = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [ticketsVersion, setTicketsVersion] = useState(0);
 
   const loadData = useCallback(async () => {
     try {
@@ -50,6 +52,8 @@ export default function App() {
     await loadData();
     setRefreshKey((k) => k + 1);
   }, [loadData]);
+
+  const handleTicketsChange = useCallback(() => setTicketsVersion((v) => v + 1), []);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -83,7 +87,14 @@ export default function App() {
 
         <PairHeatmap data={pairs} loading={loading} />
 
-        <ResultsTable refreshKey={refreshKey} latestConcurso={stats?.latestConcurso} avgSum={stats?.avgSum} />
+        <TicketMoneySummary refreshKey={refreshKey + ticketsVersion} />
+
+        <ResultsTable
+          refreshKey={refreshKey}
+          latestConcurso={stats?.latestConcurso}
+          avgSum={stats?.avgSum}
+          onTicketsChange={handleTicketsChange}
+        />
       </main>
 
       <footer className="text-center text-xs text-slate-400 py-6 border-t border-slate-200">

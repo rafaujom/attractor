@@ -9,6 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 cd backend
 npm run dev       # nodemon watch mode
 npm run seed      # one-time seed of historical draws into MongoDB
+npm run backfill:prizes   # fetch Caixa prize data for every draw that lacks it (safe to re-run)
 npm start         # production (no watch)
 ```
 
@@ -46,7 +47,9 @@ The `min`, `max`, and `category` fields are computed at write time (scrape or se
 **Backend routes** (`backend/routes/draws.js`):
 - `GET /api/draws` — paginated list, supports `page`, `limit`, `category`, `month` (YYYY-MM) query params
 - `GET /api/draws/stats` — aggregated KPIs + monthly breakdown via MongoDB aggregation pipeline
-- `POST /api/draws/fetch` — triggers scrape and upserts new draws via `bulkWrite`
+- `POST /api/draws/fetch` — triggers scrape and upserts new draws via `bulkWrite`, then tops up prize data for up to 10 draws that lack it
+
+**Prize share** (`prizeShare` on `Draw`: sales, rollover, next jackpot estimate, winners and prize per tier) comes only from the Caixa API — asloterias lists numbers alone — and is filled by `backend/services/prizeShare.ts`. It is optional: a draw exists as soon as its numbers are known. `GET /api/tickets/money-summary` (`backend/services/ticketMoney.ts`) uses it to total what the saved tickets cost and paid; the bet price is the `SIMPLE_BET_PRICE` constant there.
 
 **Frontend** has no API layer abstraction beyond direct `axios` calls in component files. Recharts is used for the donut and stacked-bar charts. Tailwind for styling.
 

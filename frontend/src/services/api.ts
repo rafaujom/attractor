@@ -14,6 +14,7 @@ import type {
   TicketInput,
   Snapshot,
   TicketReview,
+  TicketMoneySummary,
 } from '@shared/types';
 
 const api = axios.create({ baseURL: '/api' });
@@ -54,6 +55,9 @@ export const getTickets =(concursos: number[]): Promise<Ticket[]> =>
 
 export const getPendingTickets = (): Promise<Ticket[]> =>
   api.get('/tickets/pending').then((r) => r.data as Ticket[]);
+
+export const getTicketMoneySummary = (): Promise<TicketMoneySummary> =>
+  api.get('/tickets/money-summary').then((r) => r.data as TicketMoneySummary);
 
 export function extractErrorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {

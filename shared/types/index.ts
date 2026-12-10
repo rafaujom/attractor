@@ -1,6 +1,22 @@
 // shared/types/index.ts
 export type GravityCategory = 'high-gravity' | 'mid-gravity' | 'small-gravity';
 
+// ── Prize share ──────────────────────────────────────────────────────────────
+// The official result of a draw beyond its numbers, as published by Caixa: how
+// many bets landed in each prize tier and what each one was paid.
+export interface PrizeTier {
+  hits: number;     // 11–15
+  winners: number;  // winning bets in this tier
+  prize: number;    // R$ paid to each of them
+}
+
+export interface PrizeShare {
+  sales: number;                // total R$ wagered on the draw
+  rollover: boolean;            // nobody hit 15, so the jackpot carried over
+  nextJackpotEstimate: number;  // R$ Caixa advertised for the following draw
+  tiers: PrizeTier[];           // 15 hits first, 11 hits last
+}
+
 export interface Draw {
   concurso: number;
   date: string;
@@ -9,6 +25,8 @@ export interface Draw {
   max: number;
   category: GravityCategory;
   dateFormatted?: string;
+  // Absent until Caixa has settled the draw's prizes and they've been fetched.
+  prizeShare?: PrizeShare;
 }
 
 export interface MonthlyEntry {
@@ -48,6 +66,7 @@ export interface DrawInput {
   min: number;
   max: number;
   category: GravityCategory;
+  prizeShare?: PrizeShare;
 }
 
 export interface FetchResponse {
@@ -119,6 +138,32 @@ export interface TicketInput {
   numbers: number[];
   label?: string;
   description?: string;
+}
+
+// ── Ticket money summary ─────────────────────────────────────────────────────
+// What the player's scored tickets cost and paid, each counted as one simple
+// 15-number bet. Pending tickets (draw not held yet) are counted but not costed.
+export interface TicketPrizeLine {
+  hits: number;
+  count: number;   // tickets that landed in this tier
+  amount: number;  // R$ they were paid in total
+}
+
+export interface TicketMoneySummary {
+  betPrice: number;
+  scoredTickets: number;
+  pendingTickets: number;
+  spent: number;
+  won: number;
+  net: number;
+  returnPct: number | null;  // won ÷ spent, null when nothing has been spent
+  // What chance alone pays on the fixed-prize tiers (11–13 hits) for the same
+  // tickets — the yardstick for reading `won`.
+  expectedWon: number;
+  prizes: TicketPrizeLine[];  // highest tier first
+  // Scored tickets whose draw has no prize data yet. They are costed, but left
+  // out of `won` and `expectedWon` until the data arrives.
+  unpricedTickets: number;
 }
 
 // ── Ticket snapshot ─────────────────────────────────────────────────────────

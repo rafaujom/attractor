@@ -5,6 +5,7 @@ import { computeSequentialStreaks } from '../services/streaks.js';
 import { computePairCounts } from '../services/pairs.js';
 import { computeRepeatRate } from '../services/repeatRate.js';
 import { scorePendingTickets } from '../services/scoring.js';
+import { fillMissingPrizeShares } from '../services/prizeShare.js';
 import { computeSuggestedTicket, SuggestionConstraintError } from '../services/suggestion.js';
 import { computeGravityPrediction } from '../services/gravityPrediction.js';
 import type { StatsResponse, MonthlyEntry, GravityCategory, DrawInput, RecencyEntry, SequentialStreakResponse, PairsResponse, RepeatRateResponse, SuggestedTicketResponse, GravityPredictionResponse } from '../../shared/types/index.js';
@@ -250,6 +251,11 @@ router.get('/:concurso', async (req: Request, res: Response) => {
   }
 });
 
+// How many draws without prize data each fetch tops up. Keeps the request short
+// while still clearing a backlog over a few clicks; `npm run backfill:prizes`
+// does the whole history in one go.
+const PRIZE_SHARES_PER_FETCH = 10;
+
 // ── POST /api/draws/fetch ───────────────────────────────────────────────────
 router.post('/fetch', async (_req: Request, res: Response) => {
   try {
@@ -259,6 +265,8 @@ router.post('/fetch', async (_req: Request, res: Response) => {
     const newDraws = await fetchLatest(afterConcurso);
 
     if (newDraws.length === 0) {
+      // Still worth a pass: the latest draw's prizes may have been settled since.
+      await fillMissingPrizeShares(PRIZE_SHARES_PER_FETCH);
       return res.json({ inserted: 0, modified: 0, message: 'Already up to date.' });
     }
 
@@ -272,6 +280,7 @@ router.post('/fetch', async (_req: Request, res: Response) => {
 
     const result = await Draw.bulkWrite(ops);
     await scorePendingTickets(newDraws.map((d: DrawInput) => ({ concurso: d.concurso, numbers: d.numbers })));
+    await fillMissingPrizeShares(PRIZE_SHARES_PER_FETCH);
 
     res.json({
       inserted: result.upsertedCount,
