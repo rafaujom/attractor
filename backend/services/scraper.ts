@@ -1,9 +1,26 @@
 import axios from 'axios';
 import * as cheerio from 'cheerio';
 import { classify } from './classifier.js';
-import type { DrawInput } from '../../shared/types/index.js';
+import type { DrawInput, PrizeShare } from '../../shared/types/index.js';
 
 const BASE_URL = 'https://asloterias.com.br/resultados-da-lotofacil-';
+const CAIXA_URL = 'https://servicebus2.caixa.gov.br/portaldeloterias/api/lotofacil';
+
+interface CaixaPrizeTier {
+  faixa: number;  // 1 = 15 hits … 5 = 11 hits
+  numeroDeGanhadores: number;
+  valorPremio: number;
+}
+
+interface CaixaResult {
+  numero: number;
+  dataApuracao: string;
+  listaDezenas: string[];
+  valorArrecadado?: number;
+  acumulado?: boolean;
+  valorEstimadoProximoConcurso?: number;
+  listaRateioPremio?: CaixaPrizeTier[];
+}
 
 async function fetchYearPage(year: number, page: number): Promise<{ draws: DrawInput[]; html: string }> {
   const url = page === 1
@@ -58,6 +75,78 @@ async function fetchYear(year: number): Promise<DrawInput[]> {
   return draws;
 }
 
+async function fetchCaixaResult(concurso?: number): Promise<CaixaResult> {
+  const { data } = await axios.get<CaixaResult>(
+    concurso ? `${CAIXA_URL}/${concurso}` : CAIXA_URL,
+    { headers: { 'User-Agent': 'Mozilla/5.0' }, timeout: 15000 },
+  );
+  return data;
+}
+
+// Returns undefined for a result whose prizes aren't settled (tiers missing or
+// zeroed). The 11-hit tier always has winners once they are, so it is the test.
+function toPrizeShare(data: CaixaResult): PrizeShare | undefined {
+  const tiers = (data.listaRateioPremio ?? [])
+    .map((t) => ({ hits: 16 - t.faixa, winners: t.numeroDeGanhadores, prize: t.valorPremio }))
+    .filter((t) => t.hits >= 11 && t.hits <= 15)
+    .sort((a, b) => b.hits - a.hits);
+
+  const lowest = tiers.find((t) => t.hits === 11);
+  if (tiers.length !== 5 || !lowest || !(lowest.winners > 0) || !(lowest.prize > 0)) return undefined;
+
+  return {
+    sales: data.valorArrecadado ?? 0,
+    rollover: Boolean(data.acumulado),
+    nextJackpotEstimate: data.valorEstimadoProximoConcurso ?? 0,
+    tiers,
+  };
+}
+
+async function fetchCaixaDraw(concurso?: number): Promise<DrawInput> {
+  const data = await fetchCaixaResult(concurso);
+
+  const [day, month, year] = data.dataApuracao.split('/');
+  const numbers = data.listaDezenas.map(Number).sort((a, b) => a - b);
+  const { category, min, max } = classify(numbers);
+  const prizeShare = toPrizeShare(data);
+
+  return {
+    concurso: data.numero,
+    date: new Date(`${year}-${month}-${day}T12:00:00Z`),
+    numbers,
+    category,
+    min,
+    max,
+    ...(prizeShare ? { prizeShare } : {}),
+  };
+}
+
+// The prize breakdown for one concurso, or undefined while it isn't settled.
+// Throws if the Caixa API can't be reached.
+async function fetchPrizeShare(concurso: number): Promise<PrizeShare | undefined> {
+  const data = await fetchCaixaResult(concurso);
+  return data.numero === concurso ? toPrizeShare(data) : undefined;
+}
+
+// asloterias.com.br can lag the official results by days, so anything newer than
+// what the scrape returned is filled in from the Caixa API, one concurso at a time.
+async function fetchCaixaGap(afterConcurso: number): Promise<DrawInput[]> {
+  try {
+    const latest = await fetchCaixaDraw();
+    if (latest.concurso <= afterConcurso) return [];
+
+    const draws: DrawInput[] = [];
+    for (let n = afterConcurso + 1; n < latest.concurso; n++) {
+      draws.push(await fetchCaixaDraw(n));
+    }
+    draws.push(latest);
+    return draws;
+  } catch (err) {
+    console.error('Failed to fetch from Caixa API:', err instanceof Error ? err.message : String(err));
+    return [];
+  }
+}
+
 async function fetchLatest(afterConcurso = 0): Promise<DrawInput[]> {
   const currentYear = new Date().getFullYear();
   const years = [currentYear];
@@ -74,6 +163,9 @@ async function fetchLatest(afterConcurso = 0): Promise<DrawInput[]> {
     }
   }
 
+  const scrapedMax = allDraws.reduce((m, d) => Math.max(m, d.concurso), afterConcurso);
+  allDraws.push(...(await fetchCaixaGap(scrapedMax)));
+
   const seen = new Set<number>();
   return allDraws
     .filter((d) => {
@@ -85,4 +177,4 @@ async function fetchLatest(afterConcurso = 0): Promise<DrawInput[]> {
     .sort((a, b) => a.concurso - b.concurso);
 }
 
-export { fetchLatest, fetchYear };
+export { fetchLatest, fetchYear, fetchPrizeShare };

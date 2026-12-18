@@ -6,7 +6,8 @@ import Snapshot, { ISnapshotDocument } from '../models/Snapshot.js';
 import { scoreTicket } from '../services/scoring.js';
 import { captureSnapshot } from '../services/snapshotService.js';
 import { buildPickVerdicts, summarizeVerdicts } from '../services/reviewService.js';
-import type { Ticket as TicketType, Snapshot as SnapshotType } from '../../shared/types/index.js';
+import { computeTicketMoneySummary } from '../services/ticketMoney.js';
+import type { Ticket as TicketType, Snapshot as SnapshotType, TicketMoneySummary } from '../../shared/types/index.js';
 
 const router = express.Router();
 
@@ -65,6 +66,25 @@ router.get('/pending', async (_req: Request, res: Response) => {
   try {
     const tickets = await Ticket.find({ matches: null }).sort({ concurso: -1 });
     res.json(tickets.map(serialize));
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// ── GET /api/tickets/money-summary ─────────────────────────────────────────────
+// What every saved ticket cost and paid so far, using the official prize paid
+// for its tier in its own draw.
+router.get('/money-summary', async (_req: Request, res: Response) => {
+  try {
+    const tickets = await Ticket.find().select('concurso matches -_id').lean();
+    const concursos = [...new Set(tickets.map((t) => t.concurso))];
+    const draws = await Draw.find({ concurso: { $in: concursos } }).select('concurso prizeShare -_id').lean();
+
+    const summary: TicketMoneySummary = computeTicketMoneySummary(
+      tickets,
+      new Map(draws.map((d) => [d.concurso, d.prizeShare]))
+    );
+    res.json(summary);
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }

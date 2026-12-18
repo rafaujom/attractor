@@ -1,4 +1,5 @@
-import type { StatsResponse } from '@shared/types';
+import type { StatsResponse, GravityCategory } from '@shared/types';
+import { CATEGORY_CHANCE } from '../utils/chance';
 
 interface Props {
   stats: StatsResponse | null;
@@ -11,9 +12,15 @@ interface Card {
   emoji: string;
   bg: string;
   text: string;
-  value: (s: StatsResponse) => number;
+  value: (s: StatsResponse) => number | string;
   sub: (s: StatsResponse) => string;
 }
+
+const share = (s: StatsResponse, category: GravityCategory) =>
+  `${((s.categories[category] / s.total) * 100).toFixed(1)}% dos sorteios · acaso: ${(CATEGORY_CHANCE[category] * 100).toFixed(1)}%`;
+
+const compactBrl = (value: number) =>
+  value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', notation: 'compact', maximumFractionDigits: 1 });
 
 const CARDS: Card[] = [
   {
@@ -32,7 +39,7 @@ const CARDS: Card[] = [
     bg:    'bg-red-50',
     text:  'text-red-700',
     value: (s) => s.categories['high-gravity'],
-    sub:   (s) => `${((s.categories['high-gravity'] / s.total) * 100).toFixed(1)}% dos sorteios`,
+    sub:   (s) => share(s, 'high-gravity'),
   },
   {
     key:   'mid',
@@ -41,7 +48,7 @@ const CARDS: Card[] = [
     bg:    'bg-blue-50',
     text:  'text-blue-700',
     value: (s) => s.categories['mid-gravity'],
-    sub:   (s) => `${((s.categories['mid-gravity'] / s.total) * 100).toFixed(1)}% dos sorteios`,
+    sub:   (s) => share(s, 'mid-gravity'),
   },
   {
     key:   'small',
@@ -50,7 +57,18 @@ const CARDS: Card[] = [
     bg:    'bg-green-50',
     text:  'text-green-700',
     value: (s) => s.categories['small-gravity'],
-    sub:   (s) => `${((s.categories['small-gravity'] / s.total) * 100).toFixed(1)}% dos sorteios`,
+    sub:   (s) => share(s, 'small-gravity'),
+  },
+  {
+    key:   'next',
+    label: 'Próximo Prêmio',
+    emoji: '💰',
+    bg:    'bg-amber-50',
+    text:  'text-amber-700',
+    value: (s) => (s.nextDraw ? compactBrl(s.nextDraw.jackpotEstimate) : '—'),
+    sub:   (s) => s.nextDraw
+      ? `#${s.nextDraw.concurso} · ${s.nextDraw.rollover ? 'acumulado' : 'estimativa da Caixa'}`
+      : 'Aguardando apuração do último sorteio',
   },
 ];
 
@@ -61,7 +79,7 @@ function Skeleton() {
 export default function StatsCards({ stats, loading }: Props) {
   if (loading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
         {CARDS.map((c) => <Skeleton key={c.key} />)}
       </div>
     );
@@ -69,7 +87,7 @@ export default function StatsCards({ stats, loading }: Props) {
   if (!stats) return null;
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
       {CARDS.map((c) => (
         <div key={c.key} className={`${c.bg} rounded-xl p-4 shadow-sm`}>
           <div className="flex items-center gap-2 mb-1">

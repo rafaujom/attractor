@@ -1,6 +1,22 @@
 // shared/types/index.ts
 export type GravityCategory = 'high-gravity' | 'mid-gravity' | 'small-gravity';
 
+// ── Prize share ──────────────────────────────────────────────────────────────
+// The official result of a draw beyond its numbers, as published by Caixa: how
+// many bets landed in each prize tier and what each one was paid.
+export interface PrizeTier {
+  hits: number;     // 11–15
+  winners: number;  // winning bets in this tier
+  prize: number;    // R$ paid to each of them
+}
+
+export interface PrizeShare {
+  sales: number;                // total R$ wagered on the draw
+  rollover: boolean;            // nobody hit 15, so the jackpot carried over
+  nextJackpotEstimate: number;  // R$ Caixa advertised for the following draw
+  tiers: PrizeTier[];           // 15 hits first, 11 hits last
+}
+
 export interface Draw {
   concurso: number;
   date: string;
@@ -9,6 +25,8 @@ export interface Draw {
   max: number;
   category: GravityCategory;
   dateFormatted?: string;
+  // Absent until Caixa has settled the draw's prizes and they've been fetched.
+  prizeShare?: PrizeShare;
 }
 
 export interface MonthlyEntry {
@@ -21,12 +39,21 @@ export interface MonthlyEntry {
   special: number;
 }
 
+// What Caixa advertised for the draw after the latest one on record.
+export interface NextDrawInfo {
+  concurso: number;
+  jackpotEstimate: number;  // R$ for 15 hits
+  rollover: boolean;        // the latest draw had no 15-hit winner
+}
+
 export interface StatsResponse {
   total: number;
   categories: Record<GravityCategory, number>;
   monthly: MonthlyEntry[];
   latestConcurso: number;
   avgSum: number;
+  // Absent until the latest draw's prizes are settled and fetched.
+  nextDraw?: NextDrawInfo;
 }
 
 export interface Pagination {
@@ -48,6 +75,7 @@ export interface DrawInput {
   min: number;
   max: number;
   category: GravityCategory;
+  prizeShare?: PrizeShare;
 }
 
 export interface FetchResponse {
@@ -96,6 +124,38 @@ export interface RepeatRateResponse {
   distribution: Record<number, number>; // repeats(0-15) -> occurrence count
 }
 
+// ── Public popularity ────────────────────────────────────────────────────────
+// Which numbers the betting public plays more or less than average, inferred
+// from how the count of winners moves with the numbers drawn. It says nothing
+// about which numbers will be drawn — only about how many people share a prize.
+export interface NumberPopularity {
+  number: number;
+  // Change in the number of 11-hit winners when this number is drawn, relative
+  // to an average number. Positive = played more than average.
+  effectPct: number;
+}
+
+export interface PopularityPrizeGroup {
+  group: 'least' | 'middle' | 'most';  // thirds of draws, by how popular their numbers were
+  draws: number;
+  medianPrize14: number;               // R$ paid per 14-hit winner
+}
+
+export interface PopularityRunGroup {
+  run: string;    // longest run of consecutive numbers in the draw
+  draws: number;
+  winners14VsAveragePct: number | null;  // 14-hit winners per R$ wagered vs the average draw
+}
+
+export interface PublicPopularityResponse {
+  basedOnDraws: number;
+  minDraws: number;                       // below this, the lists come back empty
+  fitPct: number;                         // % of draw-to-draw variation in 11-hit winners explained
+  numbers: NumberPopularity[];            // most played first
+  prizeByPopularity: PopularityPrizeGroup[];
+  winnersByRun: PopularityRunGroup[];
+}
+
 // ── Tickets ──────────────────────────────────────────────────────────────────
 // A ticket is one of the player's guesses for a draw — several tickets may
 // share the same concurso. The match count and prize flag are scored against
@@ -119,6 +179,33 @@ export interface TicketInput {
   numbers: number[];
   label?: string;
   description?: string;
+}
+
+// ── Ticket money summary ─────────────────────────────────────────────────────
+// What the player's scored tickets cost and paid, each counted as one simple
+// 15-number bet. Pending tickets (draw not held yet) are counted but not costed.
+export interface TicketPrizeLine {
+  hits: number;
+  count: number;   // tickets that landed in this tier
+  amount: number;  // R$ they were paid in total
+}
+
+export interface TicketMoneySummary {
+  betPrice: number;
+  scoredTickets: number;
+  pendingTickets: number;
+  avgMatches: number | null;  // mean hits per scored ticket, null when there are none
+  spent: number;
+  won: number;
+  net: number;
+  returnPct: number | null;  // won ÷ spent, null when nothing has been spent
+  // What chance alone pays on the fixed-prize tiers (11–13 hits) for the same
+  // tickets — the yardstick for reading `won`.
+  expectedWon: number;
+  prizes: TicketPrizeLine[];  // highest tier first
+  // Scored tickets whose draw has no prize data yet. They are costed, but left
+  // out of `won` and `expectedWon` until the data arrives.
+  unpricedTickets: number;
 }
 
 // ── Ticket snapshot ─────────────────────────────────────────────────────────

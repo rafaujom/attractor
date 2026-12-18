@@ -2,6 +2,7 @@ import { PieChart, Pie, Cell, Tooltip, Legend, ResponsiveContainer } from 'recha
 import type { TooltipProps } from 'recharts';
 import type { ValueType, NameType } from 'recharts/types/component/DefaultTooltipContent';
 import type { StatsResponse, GravityCategory } from '@shared/types';
+import { CATEGORY_CHANCE } from '../utils/chance';
 
 interface Props {
   stats: StatsResponse | null;
@@ -37,6 +38,9 @@ const CustomTooltip = ({ active, payload }: CustomTooltipProps) => {
     <div className="bg-white border border-slate-200 rounded-lg shadow-lg p-3 text-sm">
       <p className="font-semibold">{LABELS[nameStr as GravityCategory] ?? nameStr}</p>
       <p className="text-slate-600">{entry.value} sorteios ({pct}%)</p>
+      {nameStr in CATEGORY_CHANCE && (
+        <p className="text-slate-400">Pelo acaso: {(CATEGORY_CHANCE[nameStr as GravityCategory] * 100).toFixed(1)}%</p>
+      )}
     </div>
   );
 };

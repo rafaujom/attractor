@@ -9,6 +9,7 @@
     "dev": "tsx watch server.ts",
     "build": "tsc",
     "seed": "tsx services/seeder.ts",
+    "backfill:prizes": "tsx services/prizeShareBackfill.ts",
     "lint": "eslint . --ext .ts",
     "lint:fix": "eslint . --ext .ts --fix",
     "typecheck": "tsc --noEmit"

@@ -14,6 +14,8 @@ import type {
   TicketInput,
   Snapshot,
   TicketReview,
+  TicketMoneySummary,
+  PublicPopularityResponse,
 } from '@shared/types';
 
 const api = axios.create({ baseURL: '/api' });
@@ -47,6 +49,9 @@ export const getSuggestedTicket = (targetCategory?: GravityCategory): Promise<Su
 export const getGravityPrediction = (): Promise<GravityPredictionResponse> =>
   api.get('/draws/gravity-prediction').then((r) => r.data as GravityPredictionResponse);
 
+export const getPublicPopularity = (): Promise<PublicPopularityResponse> =>
+  api.get('/draws/public-popularity').then((r) => r.data as PublicPopularityResponse);
+
 export const getTickets =(concursos: number[]): Promise<Ticket[]> =>
   api
     .get('/tickets', { params: { concursos: concursos.join(',') } })
@@ -54,6 +59,9 @@ export const getTickets =(concursos: number[]): Promise<Ticket[]> =>
 
 export const getPendingTickets = (): Promise<Ticket[]> =>
   api.get('/tickets/pending').then((r) => r.data as Ticket[]);
+
+export const getTicketMoneySummary = (): Promise<TicketMoneySummary> =>
+  api.get('/tickets/money-summary').then((r) => r.data as TicketMoneySummary);
 
 export function extractErrorMessage(err: unknown, fallback: string): string {
   if (axios.isAxiosError(err)) {

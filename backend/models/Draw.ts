@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import type { GravityCategory } from '../../shared/types/index.js';
+import type { GravityCategory, PrizeShare, PrizeTier } from '../../shared/types/index.js';
 
 export interface IDrawDocument extends mongoose.Document {
   concurso: number;
@@ -8,8 +8,28 @@ export interface IDrawDocument extends mongoose.Document {
   min: number;
   max: number;
   category: GravityCategory;
+  prizeShare?: PrizeShare;
   dateFormatted: string;
 }
+
+const prizeTierSchema = new mongoose.Schema<PrizeTier>(
+  {
+    hits:    { type: Number, required: true },
+    winners: { type: Number, required: true },
+    prize:   { type: Number, required: true },
+  },
+  { _id: false }
+);
+
+const prizeShareSchema = new mongoose.Schema<PrizeShare>(
+  {
+    sales:               { type: Number, required: true },
+    rollover:            { type: Boolean, required: true },
+    nextJackpotEstimate: { type: Number, required: true },
+    tiers:               { type: [prizeTierSchema], required: true },
+  },
+  { _id: false }
+);
 
 const drawSchema = new mongoose.Schema<IDrawDocument>(
   {
@@ -23,6 +43,9 @@ const drawSchema = new mongoose.Schema<IDrawDocument>(
       enum: ['high-gravity', 'mid-gravity', 'small-gravity'] as GravityCategory[],
       required: true,
     },
+    // Filled in separately from the numbers (see backend/services/prizeShare.ts):
+    // a draw exists as soon as its numbers are known, the prizes come later.
+    prizeShare: { type: prizeShareSchema, default: undefined },
   },
   { timestamps: true }
 );

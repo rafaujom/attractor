@@ -5,9 +5,11 @@ import { computeSequentialStreaks } from '../services/streaks.js';
 import { computePairCounts } from '../services/pairs.js';
 import { computeRepeatRate } from '../services/repeatRate.js';
 import { scorePendingTickets } from '../services/scoring.js';
+import { fillMissingPrizeShares } from '../services/prizeShare.js';
 import { computeSuggestedTicket, SuggestionConstraintError } from '../services/suggestion.js';
 import { computeGravityPrediction } from '../services/gravityPrediction.js';
-import type { StatsResponse, MonthlyEntry, GravityCategory, DrawInput, RecencyEntry, SequentialStreakResponse, PairsResponse, RepeatRateResponse, SuggestedTicketResponse, GravityPredictionResponse } from '../../shared/types/index.js';
+import { computePublicPopularity } from '../services/popularity.js';
+import type { StatsResponse, MonthlyEntry, GravityCategory, DrawInput, RecencyEntry, SequentialStreakResponse, PairsResponse, RepeatRateResponse, SuggestedTicketResponse, GravityPredictionResponse, PublicPopularityResponse } from '../../shared/types/index.js';
 
 const router = express.Router();
 
@@ -112,12 +114,23 @@ router.get('/stats', async (_req: Request, res: Response) => {
 
     const avgSum = avgSumRaw[0] ? Math.round(avgSumRaw[0].avgSum * 10) / 10 : 0;
 
+    const latestPrizes = latest?.prizeShare;
+
     const response: StatsResponse = {
       total,
       categories: cats,
       monthly,
       latestConcurso: latest?.concurso ?? 0,
       avgSum,
+      ...(latest && latestPrizes && latestPrizes.nextJackpotEstimate > 0
+        ? {
+            nextDraw: {
+              concurso: latest.concurso + 1,
+              jackpotEstimate: latestPrizes.nextJackpotEstimate,
+              rollover: latestPrizes.rollover,
+            },
+          }
+        : {}),
     };
     res.json(response);
   } catch (err) {
@@ -236,6 +249,19 @@ router.get('/gravity-prediction', async (_req: Request, res: Response) => {
   }
 });
 
+// ── GET /api/draws/public-popularity ────────────────────────────────────────
+// Which numbers the betting public plays more or less than average, inferred
+// from the prize data. Only draws whose prizes have been fetched take part.
+router.get('/public-popularity', async (_req: Request, res: Response) => {
+  try {
+    const draws = await Draw.find({ prizeShare: { $exists: true } }).select('numbers prizeShare -_id').lean();
+    const popularity: PublicPopularityResponse = computePublicPopularity(draws);
+    res.json(popularity);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
 // ── GET /api/draws/:concurso────────────────────────────────────────────────
 router.get('/:concurso', async (req: Request, res: Response) => {
   try {
@@ -250,6 +276,11 @@ router.get('/:concurso', async (req: Request, res: Response) => {
   }
 });
 
+// How many draws without prize data each fetch tops up. Keeps the request short
+// while still clearing a backlog over a few clicks; `npm run backfill:prizes`
+// does the whole history in one go.
+const PRIZE_SHARES_PER_FETCH = 10;
+
 // ── POST /api/draws/fetch ───────────────────────────────────────────────────
 router.post('/fetch', async (_req: Request, res: Response) => {
   try {
@@ -259,6 +290,8 @@ router.post('/fetch', async (_req: Request, res: Response) => {
     const newDraws = await fetchLatest(afterConcurso);
 
     if (newDraws.length === 0) {
+      // Still worth a pass: the latest draw's prizes may have been settled since.
+      await fillMissingPrizeShares(PRIZE_SHARES_PER_FETCH);
       return res.json({ inserted: 0, modified: 0, message: 'Already up to date.' });
     }
 
@@ -272,6 +305,7 @@ router.post('/fetch', async (_req: Request, res: Response) => {
 
     const result = await Draw.bulkWrite(ops);
     await scorePendingTickets(newDraws.map((d: DrawInput) => ({ concurso: d.concurso, numbers: d.numbers })));
+    await fillMissingPrizeShares(PRIZE_SHARES_PER_FETCH);
 
     res.json({
       inserted: result.upsertedCount,
