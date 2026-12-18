@@ -1,11 +1,15 @@
 import { Fragment, useState } from 'react';
 import type { PairEntry } from '@shared/types';
 import Tooltip from './Tooltip';
+import { PAIR_CHANCE, pairChanceRange } from '../utils/chance';
 
 interface Props {
   data: PairEntry[] | null;
   loading: boolean;
+  totalDraws?: number;
 }
+
+const pct = (fraction: number, digits = 0) => `${(fraction * 100).toFixed(digits)}%`;
 
 interface HoverInfo {
   pair: PairEntry;
@@ -15,7 +19,7 @@ interface HoverInfo {
 
 const NUMBERS = Array.from({ length: 25 }, (_, i) => i + 1);
 
-export default function PairHeatmap({ data, loading }: Props) {
+export default function PairHeatmap({ data, loading, totalDraws }: Props) {
   const [hover, setHover] = useState<HoverInfo | null>(null);
 
   if (loading) {
@@ -46,11 +50,17 @@ export default function PairHeatmap({ data, loading }: Props) {
 
   return (
     <div className="bg-white rounded-xl shadow-sm p-6">
-      <h2 className="text-base font-semibold text-slate-700 mb-4">
-        <Tooltip content="Baseado em uma amostra pequena (atualmente 99 sorteios) de um processo independente-aleatório — cada sorteio não depende do anterior. Os 'pares mais frequentes' descrevem a frequência histórica, não a probabilidade futura.">
+      <h2 className="text-base font-semibold text-slate-700 mb-2">
+        <Tooltip content={`Baseado em ${totalDraws ? `${totalDraws} sorteios` : 'uma amostra'} de um processo independente-aleatório — cada sorteio não depende do anterior. Os 'pares mais frequentes' descrevem a frequência histórica, não a probabilidade futura.`}>
           🔗 Pares Mais Frequentes
         </Tooltip>
       </h2>
+      <p className="text-xs text-slate-500 mb-4">
+        Pelo acaso, qualquer par sai junto em <strong className="text-slate-700">{pct(PAIR_CHANCE, 1)}</strong> dos sorteios.
+        {totalDraws ? (
+          <> Com {totalDraws} sorteios, a variação normal vai de cerca de {pct(pairChanceRange(totalDraws).low)} a {pct(pairChanceRange(totalDraws).high)}.</>
+        ) : null}
+      </p>
 
       <div className="overflow-x-auto">
         <div
@@ -112,6 +122,7 @@ export default function PairHeatmap({ data, loading }: Props) {
           <p className="text-slate-500">
             {hover.pair.count} sorteio{hover.pair.count === 1 ? '' : 's'} ({hover.pair.pct}%)
           </p>
+          <p className="text-slate-400">Pelo acaso: {pct(PAIR_CHANCE, 1)}</p>
         </div>
       )}
 

@@ -8,7 +8,8 @@ import { scorePendingTickets } from '../services/scoring.js';
 import { fillMissingPrizeShares } from '../services/prizeShare.js';
 import { computeSuggestedTicket, SuggestionConstraintError } from '../services/suggestion.js';
 import { computeGravityPrediction } from '../services/gravityPrediction.js';
-import type { StatsResponse, MonthlyEntry, GravityCategory, DrawInput, RecencyEntry, SequentialStreakResponse, PairsResponse, RepeatRateResponse, SuggestedTicketResponse, GravityPredictionResponse } from '../../shared/types/index.js';
+import { computePublicPopularity } from '../services/popularity.js';
+import type { StatsResponse, MonthlyEntry, GravityCategory, DrawInput, RecencyEntry, SequentialStreakResponse, PairsResponse, RepeatRateResponse, SuggestedTicketResponse, GravityPredictionResponse, PublicPopularityResponse } from '../../shared/types/index.js';
 
 const router = express.Router();
 
@@ -113,12 +114,23 @@ router.get('/stats', async (_req: Request, res: Response) => {
 
     const avgSum = avgSumRaw[0] ? Math.round(avgSumRaw[0].avgSum * 10) / 10 : 0;
 
+    const latestPrizes = latest?.prizeShare;
+
     const response: StatsResponse = {
       total,
       categories: cats,
       monthly,
       latestConcurso: latest?.concurso ?? 0,
       avgSum,
+      ...(latest && latestPrizes && latestPrizes.nextJackpotEstimate > 0
+        ? {
+            nextDraw: {
+              concurso: latest.concurso + 1,
+              jackpotEstimate: latestPrizes.nextJackpotEstimate,
+              rollover: latestPrizes.rollover,
+            },
+          }
+        : {}),
     };
     res.json(response);
   } catch (err) {
@@ -232,6 +244,19 @@ router.get('/gravity-prediction', async (_req: Request, res: Response) => {
     const draws = await Draw.find().sort({ concurso: 1 }).select('category -_id');
     const prediction: GravityPredictionResponse = computeGravityPrediction(draws);
     res.json(prediction);
+  } catch (err) {
+    res.status(500).json({ error: (err as Error).message });
+  }
+});
+
+// ── GET /api/draws/public-popularity ────────────────────────────────────────
+// Which numbers the betting public plays more or less than average, inferred
+// from the prize data. Only draws whose prizes have been fetched take part.
+router.get('/public-popularity', async (_req: Request, res: Response) => {
+  try {
+    const draws = await Draw.find({ prizeShare: { $exists: true } }).select('numbers prizeShare -_id').lean();
+    const popularity: PublicPopularityResponse = computePublicPopularity(draws);
+    res.json(popularity);
   } catch (err) {
     res.status(500).json({ error: (err as Error).message });
   }

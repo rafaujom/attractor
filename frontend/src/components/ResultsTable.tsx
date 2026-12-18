@@ -311,8 +311,16 @@ export default function ResultsTable({ refreshKey, latestConcurso, avgSum, onTic
                     key={draw.concurso}
                     className={`border-b border-slate-100 ${i % 2 === 0 ? 'bg-white' : 'bg-slate-50'} hover:bg-blue-50 transition-colors`}
                   >
-                    <td className="px-4 py-2 font-mono font-medium text-slate-600">
+                    <td className="px-4 py-2 font-mono font-medium text-slate-600 whitespace-nowrap">
                       #{draw.concurso}
+                      {draw.prizeShare?.rollover && (
+                        <span
+                          title="Ninguém acertou os 15 números — o prêmio acumulou para o concurso seguinte"
+                          className="ml-2 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[10px] font-sans font-semibold align-middle"
+                        >
+                          acumulou
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-2 text-slate-500 whitespace-nowrap">
                       {formatDate(draw.date)}

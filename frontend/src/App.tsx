@@ -11,6 +11,7 @@ import RecencyChart          from './components/RecencyChart';
 import SequentialStreakChart from './components/SequentialStreakChart';
 import PairHeatmap           from './components/PairHeatmap';
 import SuggestedTicket       from './components/SuggestedTicket';
+import PublicPopularity      from './components/PublicPopularity';
 import TicketMoneySummary    from './components/TicketMoneySummary';
 import ResultsTable          from './components/ResultsTable';
 
@@ -85,7 +86,9 @@ export default function App() {
 
         <SequentialStreakChart data={streaks} recency={recency} loading={loading} />
 
-        <PairHeatmap data={pairs} loading={loading} />
+        <PairHeatmap data={pairs} loading={loading} totalDraws={stats?.total} />
+
+        <PublicPopularity refreshKey={refreshKey} />
 
         <TicketMoneySummary refreshKey={refreshKey + ticketsVersion} />
 

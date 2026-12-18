@@ -39,12 +39,21 @@ export interface MonthlyEntry {
   special: number;
 }
 
+// What Caixa advertised for the draw after the latest one on record.
+export interface NextDrawInfo {
+  concurso: number;
+  jackpotEstimate: number;  // R$ for 15 hits
+  rollover: boolean;        // the latest draw had no 15-hit winner
+}
+
 export interface StatsResponse {
   total: number;
   categories: Record<GravityCategory, number>;
   monthly: MonthlyEntry[];
   latestConcurso: number;
   avgSum: number;
+  // Absent until the latest draw's prizes are settled and fetched.
+  nextDraw?: NextDrawInfo;
 }
 
 export interface Pagination {
@@ -115,6 +124,38 @@ export interface RepeatRateResponse {
   distribution: Record<number, number>; // repeats(0-15) -> occurrence count
 }
 
+// ── Public popularity ────────────────────────────────────────────────────────
+// Which numbers the betting public plays more or less than average, inferred
+// from how the count of winners moves with the numbers drawn. It says nothing
+// about which numbers will be drawn — only about how many people share a prize.
+export interface NumberPopularity {
+  number: number;
+  // Change in the number of 11-hit winners when this number is drawn, relative
+  // to an average number. Positive = played more than average.
+  effectPct: number;
+}
+
+export interface PopularityPrizeGroup {
+  group: 'least' | 'middle' | 'most';  // thirds of draws, by how popular their numbers were
+  draws: number;
+  medianPrize14: number;               // R$ paid per 14-hit winner
+}
+
+export interface PopularityRunGroup {
+  run: string;    // longest run of consecutive numbers in the draw
+  draws: number;
+  winners14VsAveragePct: number | null;  // 14-hit winners per R$ wagered vs the average draw
+}
+
+export interface PublicPopularityResponse {
+  basedOnDraws: number;
+  minDraws: number;                       // below this, the lists come back empty
+  fitPct: number;                         // % of draw-to-draw variation in 11-hit winners explained
+  numbers: NumberPopularity[];            // most played first
+  prizeByPopularity: PopularityPrizeGroup[];
+  winnersByRun: PopularityRunGroup[];
+}
+
 // ── Tickets ──────────────────────────────────────────────────────────────────
 // A ticket is one of the player's guesses for a draw — several tickets may
 // share the same concurso. The match count and prize flag are scored against
@@ -153,6 +194,7 @@ export interface TicketMoneySummary {
   betPrice: number;
   scoredTickets: number;
   pendingTickets: number;
+  avgMatches: number | null;  // mean hits per scored ticket, null when there are none
   spent: number;
   won: number;
   net: number;

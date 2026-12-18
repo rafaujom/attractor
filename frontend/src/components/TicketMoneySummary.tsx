@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { getTicketMoneySummary } from '../services/api';
 import type { TicketMoneySummary as Summary } from '@shared/types';
 import Tooltip from './Tooltip';
+import { EXPECTED_OVERLAP } from '../utils/chance';
 
 const brl = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const pct = (value: number) => `${value.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
@@ -19,6 +20,11 @@ function buildTiles(s: Summary): Tile[] {
   const expectedPct = s.spent > 0 ? (s.expectedWon / s.spent) * 100 : 0;
 
   return [
+    {
+      label: 'Média de acertos',
+      value: s.avgMatches === null ? '—' : s.avgMatches.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+      sub: `Pelo acaso: ${EXPECTED_OVERLAP.toLocaleString('pt-BR', { minimumFractionDigits: 2 })} de 15`,
+    },
     {
       label: 'Gasto',
       value: brl(s.spent),
@@ -67,21 +73,21 @@ export default function TicketMoneySummary({ refreshKey = 0 }: { refreshKey?: nu
   return (
     <div className="bg-white rounded-xl shadow-sm p-6">
       <h2 className="text-base font-semibold text-slate-700 mb-4">
-        <Tooltip content="Conta cada aposta já apurada como uma aposta simples de 15 números. Os prêmios são os valores oficiais pagos em cada concurso. 'Pelo acaso' é o retorno médio de apostas aleatórias nas faixas de prêmio fixo (11 a 13 acertos).">
-          💰 Minhas Apostas — Resultado Financeiro
+        <Tooltip content="Conta cada aposta já apurada como uma aposta simples de 15 números. Os prêmios são os valores oficiais pagos em cada concurso. 'Pelo acaso' é o que apostas aleatórias fazem em média: 9 acertos por aposta e, no retorno, as faixas de prêmio fixo (11 a 13 acertos).">
+          💰 Minhas Apostas — Resultado
         </Tooltip>
       </h2>
 
       {loading && !summary ? (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          {[...Array(4)].map((_, i) => <div key={i} className="animate-pulse h-24 bg-slate-100 rounded-xl" />)}
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+          {[...Array(5)].map((_, i) => <div key={i} className="animate-pulse h-24 bg-slate-100 rounded-xl" />)}
         </div>
       ) : failed && !summary ? (
         <p className="text-sm text-red-600">Não foi possível carregar o resultado financeiro.</p>
       ) : summary && summary.scoredTickets === 0 ? (
         <p className="text-sm text-slate-400">Nenhuma aposta apurada ainda.</p>
       ) : summary && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
           {buildTiles(summary).map((tile) => (
             <div key={tile.label} className="bg-slate-50 rounded-xl p-4">
               <div className="text-xs font-semibold uppercase tracking-wide text-slate-500">{tile.label}</div>

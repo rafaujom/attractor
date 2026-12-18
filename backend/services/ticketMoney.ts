@@ -73,6 +73,9 @@ export function computeTicketMoneySummary(
     betPrice: SIMPLE_BET_PRICE,
     scoredTickets: scored.length,
     pendingTickets: tickets.length - scored.length,
+    avgMatches: scored.length > 0
+      ? Math.round((scored.reduce((sum, t) => sum + (t.matches as number), 0) / scored.length) * 100) / 100
+      : null,
     spent: toCents(spent),
     won: toCents(won),
     net: toCents(won - spent),
